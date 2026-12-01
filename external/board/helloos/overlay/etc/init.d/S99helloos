@@ -1,0 +1,20 @@
+#!/bin/sh
+# Starts the HelloOS shell as the one and only "desktop".
+case "$1" in
+  start)
+    export QT_QPA_PLATFORM=linuxfb
+    export QT_QUICK_BACKEND=software
+    export QT_QPA_FONTDIR=/usr/share/fonts
+    export XDG_RUNTIME_DIR=/tmp
+    export HELLOOS_RUNTIME=/tmp/helloos
+    # Absolute pointer from QEMU's usb-tablet shows up as an evdev device
+    export QT_QPA_EVDEV_MOUSE_PARAMETERS="abs"
+    echo "Starting HelloOS..."
+    /usr/bin/helloos-shell > /var/log/helloos.log 2>&1 &
+    ;;
+  stop)
+    killall helloos-shell 2>/dev/null
+    ;;
+  restart) $0 stop; $0 start ;;
+  *) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

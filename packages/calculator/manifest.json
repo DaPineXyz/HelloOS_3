@@ -1,0 +1,1 @@
+{ "id": "calculator", "name": "Calculator", "version": "0.1", "type": "app", "order": 50, "entry": "Calculator.qml", "icon": "icon.png" }

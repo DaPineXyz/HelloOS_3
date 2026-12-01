@@ -1,0 +1,6 @@
+module HelloOS.UI
+Dialog 1.0 Dialog.qml
+SafeImage 1.0 SafeImage.qml
+TitleBar 1.0 TitleBar.qml
+SafePatch 1.0 SafePatch.qml
+ListDivider 1.0 ListDivider.qml

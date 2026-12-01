@@ -1,0 +1,10 @@
+config BR2_PACKAGE_HELLOOS
+	bool "helloos"
+	depends on BR2_PACKAGE_QT5
+	select BR2_PACKAGE_QT5BASE_GUI
+	select BR2_PACKAGE_QT5DECLARATIVE
+	select BR2_PACKAGE_QT5DECLARATIVE_QUICK
+	help
+	  HelloOS shell (helloos-shell) plus the system packages
+	  (systemui, launcher, framework) and apps, installed as
+	  .pkg files in /usr/share/helloos/packages.

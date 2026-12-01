@@ -1,0 +1,1 @@
+{ "id": "clock", "name": "Clock", "version": "0.1", "type": "app", "order": 60, "entry": "Clock.qml" }

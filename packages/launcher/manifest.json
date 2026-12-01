@@ -1,0 +1,1 @@
+{ "id": "launcher", "name": "Launcher", "version": "0.1", "type": "launcher", "entry": "Launcher.qml" }

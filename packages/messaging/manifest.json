@@ -1,0 +1,1 @@
+{ "id": "messaging", "name": "Messaging", "version": "0.1", "type": "app", "order": 30, "entry": "Messaging.qml", "icon": "icon.png" }

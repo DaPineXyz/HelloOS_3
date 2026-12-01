@@ -1,0 +1,1 @@
+{ "id": "browser", "name": "Browser", "version": "0.1", "type": "app", "order": 40, "entry": "Browser.qml", "icon": "icon.png" }

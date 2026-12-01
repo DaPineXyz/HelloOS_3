@@ -1,0 +1,1 @@
+{ "id": "settings", "name": "Settings", "version": "0.1", "type": "app", "order": 90, "entry": "Settings.qml", "icon": "icon.png" }

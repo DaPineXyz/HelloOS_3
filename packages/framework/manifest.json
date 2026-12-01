@@ -1,0 +1,1 @@
+{ "id": "framework", "name": "HelloOS UI framework", "version": "0.1", "type": "library", "module": "HelloOS.UI" }

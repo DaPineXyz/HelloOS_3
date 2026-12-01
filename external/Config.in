@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_HELLOOS_PATH/package/helloos/Config.in"

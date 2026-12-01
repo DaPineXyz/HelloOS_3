@@ -28,7 +28,7 @@ jobs:
   # Full image: Linux kernel + Buildroot rootfs + Qt/QML shell + your .pkg files (hours on a free runner).
   image:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 360             # GitHub's maximum for a job
     strategy:
       fail-fast: false

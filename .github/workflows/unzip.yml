@@ -1,0 +1,22 @@
+name: Unzip project
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and commit
+        run: |
+          unzip -q helloos_gingerbread.zip
+          mv helloos/.github/workflows/build.yml helloos/build-workflow.yml
+          rm -rf helloos/.github
+          shopt -s dotglob
+          cp -r helloos/* .
+          rm -rf helloos helloos_gingerbread.zip
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Add HelloOS project"
+          git push

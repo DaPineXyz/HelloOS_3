@@ -15,10 +15,22 @@ Window {
 
     property string currentApp: ""     // package id of the running app; "" = launcher
     property int battery: -1           // -1 = no battery: plugged-in icon is shown
+    property bool charging: false
     property bool booted: false
+    property int wifi: -1              // -1 = no Wi-Fi connection
+    property int cell: -1              // -1 = no modem / no reading
+    property bool locked: false
+    property bool recentsOpen: false
+    property var recents: []           // package ids, newest first
+    property var snaps: ({})           // appId -> grab result (kept so its image stays valid)
+    property var call: null            // { number, incoming } while the in-call UI is up
+    // Theme: black status/nav icons while an app with a white screen is showing, white otherwise.
+    readonly property bool lightScreen: !locked && call === null && !recentsOpen && appShown
+                                        && appLoader.item !== null && appLoader.item.lightScreen === true
+    readonly property color uiColor: lightScreen ? "black" : "white"
     property var notifications: [
         { title: "Welcome to HelloOS", text: "Built from the Linux kernel, not Android", time: "now", icon: "stat_notify_chat" },
-        { title: "USB debugging connected", text: "Select to disable USB debugging", time: "now", icon: "stat_notify_sdcard_usb" }
+        { title: "USB debugging connected", text: "Select to disable USB debugging", time: "now", icon: "stat_notify_usb.svg" }
     ]
 
     // ---------- error dialogs ----------
@@ -89,6 +101,10 @@ Window {
         if (!p.id) { raise("", "App not found", "The package \"" + appId + "\" is not installed."); return }
         var url = pkgs.entryUrl(appId)
         if (url === "") { raise("", "App can't start", p.name + " has no entry file (" + p.entry + ")."); return }
+        if (appId === currentApp && appShown) { recentsOpen = false; return }
+        recentsOpen = false
+        if (currentApp !== "") snapshot()
+        touchRecent(appId)
         finishAnims()
         if (launcherLoader.item) launcherLoader.item.closeDrawer()
         if (currentApp !== "") {            // already inside an app: swap without a transition
@@ -102,18 +118,71 @@ Window {
     }
     function closeApp() {
         if (currentApp === "") return
+        snapshot()
         finishAnims()
         closeAnim.restart()
     }
     function goHome() {
+        if (locked || call !== null) return
+        recentsOpen = false
         if (launcherLoader.item) launcherLoader.item.closeDrawer()
         shade.close()
         closeApp()
     }
     function goBack() {
-        if (shade.openness > 0.5) shade.close()
+        if (locked || call !== null) return
+        if (recentsOpen) recentsOpen = false
+        else if (shade.openness > 0.5) shade.close()
         else if (launcherLoader.item && launcherLoader.item.drawerOpen) launcherLoader.item.closeDrawer()
+        else if (currentApp !== "" && appShown && appLoader.item && typeof appLoader.item.handleBack === "function"
+                 && appLoader.item.handleBack()) { /* the app handled it (e.g. left a sub-page) */ }
         else if (currentApp !== "") closeApp()
+    }
+
+    // ---------- recents / lock / calls ----------
+    function snapshot() {                 // picture of the running app for the recents card
+        var id = currentApp
+        if (id === "" || !appShown || !appLoader.item) return
+        appLoader.grabToImage(function(r) {
+            var s = {}
+            for (var k in snaps) s[k] = snaps[k]
+            s[id] = r; snaps = s
+        })
+    }
+    function touchRecent(id) {
+        var l = [id]
+        for (var i = 0; i < recents.length; ++i) if (recents[i] !== id) l.push(recents[i])
+        recents = l.slice(0, 12)
+    }
+    function openRecents() {
+        if (locked || call !== null) return
+        shade.close()
+        if (launcherLoader.item) launcherLoader.item.closeDrawer()
+        snapshot()
+        recentsOpen = true
+    }
+    function dismissTask(id) {
+        recents = recents.filter(function(x) { return x !== id })
+        var s = {}
+        for (var k in snaps) if (k !== id) s[k] = snaps[k]
+        snaps = s
+        if (id === currentApp) { finishAnims(); endClose() }
+    }
+    function lock(silent) {            // silent: no lock sound (the lock at the end of boot)
+        if (!booted || locked) return
+        recentsOpen = false; shade.close(); locked = true
+        if (!silent) uiSound.play("lock")
+    }
+    function showCall(number, incoming) {
+        if (pkgs.entryUrl("incallui") === "") { raise("pkg:incallui", "Call screen not found", "incallui.pkg is missing or has no entry file."); return }
+        recentsOpen = false; shade.close()
+        call = { number: number, incoming: incoming }
+    }
+    Connections {
+        target: hw
+        ignoreUnknownSignals: true
+        onIncomingCall: win.showCall(number, true)
+        onCallEnded: win.call = null
     }
 
     SequentialAnimation {
@@ -154,6 +223,14 @@ Window {
         clip: true
         focus: true
         Keys.onEscapePressed: win.goBack()
+        Keys.onPressed: if (event.key === Qt.Key_Sleep || event.key === Qt.Key_PowerOff
+                            || (devMode && event.key === Qt.Key_L)) win.lock()
+
+        UiSound { id: uiSound }            // framework/audio/ui/{lock,unlock,charge}.wav
+
+        // black behind the bars; white when the app's screen is white (the bars are 35% black on top)
+        Rectangle { y: 0;   width: 480; height: 38; color: win.lightScreen ? "white" : "black" }
+        Rectangle { y: 752; width: 480; height: 48; color: win.lightScreen ? "white" : "black" }
 
         // ---- content area (between status bar and soft keys) ----
         Item {
@@ -196,32 +273,41 @@ Window {
             }
         }
 
-        // ---- soft-key bar: Back / Home / Menu (Android 2.3.6 PNGs: keyboard_background + ic_menu_*) ----
+        RecentsView {
+            y: 38; width: 480; height: 714
+            visible: win.recentsOpen
+            tasks: win.recents.map(function(id) {
+                var p = pkgs.info(id)
+                return { id: id, name: p.name ? p.name : id, iconUrl: p.iconUrl ? p.iconUrl : "",
+                         snap: win.snaps[id] ? String(win.snaps[id].url) : "" }
+            })
+            onChosen: win.launch(appId)
+            onDismissed: win.dismissTask(appId)
+        }
+
+        // ---- navigation bar: Back / Home / Recents (SVGs from systemui.pkg), black at 35% ----
         Item {
             y: 752; width: 480; height: 48
-            SafePatch {
-                anchors.fill: parent
-                resource: "Soft-key bar background"
-                source: pkgs.assetUrl("systemui", "assets/navbar_background.png")
-                border { top: 3 }
-            }
+            visible: !win.locked && win.call === null
+            Rectangle { anchors.fill: parent; color: "#59000000" }
             Row {
                 anchors.fill: parent
                 Repeater {
-                    model: [ { n: "ic_menu_back", r: "Back key icon" }, { n: "ic_menu_home", r: "Home key icon" }, { n: "ic_menu_more", r: "Menu key icon" } ]
+                    model: [ { n: "ic_navbar_back", r: "Back key icon" }, { n: "ic_navbar_home", r: "Home key icon" }, { n: "ic_navbar_recents", r: "Recents key icon" } ]
                     delegate: Item {
                         width: 160; height: 48
-                        SafeImage {
-                            anchors.centerIn: parent; width: 40; height: 40
+                        ThemedImage {
+                            anchors.centerIn: parent; width: 32; height: 32; sourceSize: Qt.size(96, 96)
                             fillMode: Image.PreserveAspectFit; smooth: true
+                            tint: win.uiColor
                             resource: modelData.r
-                            source: pkgs.assetUrl("systemui", "assets/" + modelData.n + ".png")
-                            opacity: ma.pressed ? 1.0 : 0.75
+                            file: pkgs.assetUrl("systemui", "assets/" + modelData.n + ".svg")
+                            opacity: ma.pressed ? 1.0 : 0.85
                             scale: ma.pressed ? 0.92 : 1
                         }
                         MouseArea {
                             id: ma; anchors.fill: parent
-                            onClicked: { if (index === 0) win.goBack(); else if (index === 1) win.goHome() }
+                            onClicked: { if (index === 0) win.goBack(); else if (index === 1) win.goHome(); else if (win.recentsOpen) win.recentsOpen = false; else win.openRecents() }
                         }
                     }
                 }
@@ -234,14 +320,48 @@ Window {
             onClearAll: win.notifications = []
         }
 
-        BootAnimation { onFinished: win.booted = true }
+        BootAnimation {
+            // ends once the launcher is up (or has failed / is missing, so we never hang)
+            ready: launcherLoader.status === Loader.Ready || launcherLoader.status === Loader.Error
+                   || pkgs.entryUrl("launcher") === ""
+            onFinished: { win.booted = true; win.lock(true) }
+        }
 
         StatusBar {
             id: statusBar
             battery: win.battery
+            charging: win.charging
+            wifi: win.wifi
+            cell: win.cell
+            lightScreen: win.lightScreen && shade.openness < 0.5
             notifications: win.notifications
-            onPulled: shade.openness = Math.max(0, Math.min(1, y / 700))
+            onPulled: if (!win.locked && win.call === null) shade.openness = Math.max(0, Math.min(1, y / 700))
             onReleased: shade.settle()
+        }
+
+        // lock screen (LockScreen.qml, part of SystemUI); the in-call UI is its own package (incallui.pkg)
+        LockScreen {
+            z: 90
+            visible: win.locked
+            onUnlock: { win.locked = false; uiSound.play("unlock") }
+        }
+        Loader {
+            id: callLoader
+            z: 95; width: 480; height: 800
+            active: win.call !== null
+            source: pkgs.entryUrl("incallui")
+            onStatusChanged: if (status === Loader.Error) {
+                win.call = null
+                win.raise("pkg:incallui:load", "Call screen crashed", "incallui.pkg failed to load. See /var/log/helloos.log.")
+            }
+        }
+        Binding { target: callLoader.item; property: "number"; value: win.call ? win.call.number : ""; when: callLoader.item !== null }
+        Binding { target: callLoader.item; property: "incoming"; value: win.call ? win.call.incoming : false; when: callLoader.item !== null }
+        Connections {
+            target: callLoader.item
+            ignoreUnknownSignals: true
+            onAnswered: win.call = { number: win.call.number, incoming: false }
+            onHungUp: win.call = null
         }
 
         Dialog {
@@ -252,8 +372,15 @@ Window {
     }
 
     // Battery from sysfs. No battery -> the status bar shows the plugged-in icon (no mock value).
+    property bool chargeKnown: false
     Timer {
-        interval: 30000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: win.battery = hw.batteryPercent()
+        interval: 10000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: {
+            var c = hw.batteryCharging()
+            if (win.chargeKnown && c && !win.charging) uiSound.play("charge")   // plugged in (not at startup)
+            win.chargeKnown = true
+            win.battery = hw.batteryPercent(); win.charging = c
+            win.wifi = hw.wifiLevel(); win.cell = hw.signalLevel()
+        }
     }
 }

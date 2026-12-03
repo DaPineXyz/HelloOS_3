@@ -9,6 +9,7 @@ styled after Android 2.3. Every part of the UI is its own **.pkg**.
       launcher    home screen + app drawer
       phone contacts messaging browser calculator clock gallery music settings   (apps)
     shell/        helloos-shell: tiny C++ host that unpacks .pkg files and loads systemui
+    bootanim/     boot_anim.zip (committed) + its source: info.xml, part0/, boot.wav
     scripts/      pack.sh, dev.sh, build.sh, run-qemu.sh, fetch-assets.sh
     external/     Buildroot external tree (defconfig, kernel fragment, init script, package)
 
@@ -22,6 +23,44 @@ A `.pkg` is a plain tar archive. `manifest.json` must be at its root:
 Apps show up in the launcher automatically. Add an app = add a folder in `packages/`.
 Packs are unpacked to `/tmp/helloos` at boot (`HELLOOS_RUNTIME`).
 
+## System UI notes
+- **Default app icon:** an app without an icon (or an unreadable one) shows `framework/assets/def_icon.png` via `AppIconImage`; no dialog.
+- **Theming:** status bar, nav bar and battery are recoloured with `ThemedImage` (shell image provider `image://tint/`, no shaders). An app opts into
+  black icons with `property bool lightScreen: true` on its root item (white screen); the default is white icons.
+- **Bars:** status bar and nav bar are black at 35% opacity over a backdrop that is white for light apps, black otherwise.
+- **Wi-Fi / signal:** `hw.wifiLevel()` (sysfs + /proc/net/wireless, hidden when not connected) and `hw.signalLevel()` (ModemManager `mmcli`,
+  "null" icon when there is no modem or reading). The modem path is untested on real hardware.
+- **Recents:** nav bar's third key. Cards show the app icon + name over a snapshot; tap to open, swipe to dismiss. Apps can handle Back
+  themselves with `function handleBack()` (return true when consumed), e.g. Settings → About phone.
+- **Lock screen** is part of SystemUI (`systemui/LockScreen.qml`, PNGs in `systemui/assets/`; text button). It shows after boot and on the power key (`L` in dev).
+- **In-call UI:** its own package `incallui.pkg` (type `incallui`) with its own PNGs and text buttons. `win.showCall(number, incoming)` opens the call UI; `Hardware` has
+  `incomingCall(number)` / `callEnded()` signals for a modem backend to emit (not wired yet, so no real calls trigger it).
+- **UI sounds:** `framework/audio/ui/{lock,unlock,charge}.wav`, played through `UiSound` (`sounds.play("unlock")`). Lock = power key / `L` (not the lock at the end of boot), unlock, and plugging in the charger. They are synthetic placeholders: replace the WAVs with your own.
+- **About phone:** "Firmware Version" (from systemui's manifest) and firmware codename PROJECTNECTAR.
+
+## Boot animation (boot_anim.zip)
+`boot_anim.zip` holds `info.xml`, one folder of PNG frames per part (`part0`, `part1`, ...) and optional sounds:
+
+    <bootanimation width="480" height="800" fps="30" background="#000000">
+      <part dir="part0" count="1" pause="0">
+        <s file="boot.wav"/>          <!-- s = sound: plays ONE time when this part starts -->
+      </part>
+      <part dir="part1" count="0" pause="0"/>   <!-- count 0 = loop until the system is ready -->
+    </bootanimation>
+
+Frames play in natural name order. `pause` = frames to wait after the part. An `<s>` directly under
+`<bootanimation>` plays once at the very start. Sound files are looked up in the zip root, then in the part folder;
+they must be uncompressed PCM **.wav** (QtMultimedia `SoundEffect`). The animation ends when every finite part has
+finished **and** the launcher is up, then fades out.
+Search order: `$HELLOOS_BOOTANIM`, `/usr/share/helloos/boot_anim.zip` (`<pkgdir>/../`), `<pkgdir>/boot_anim.zip`.
+**No boot_anim.zip found** -> `logo_fallback.png` (from systemui.pkg) is drawn for 2 s / until ready. A zip that exists but is
+broken (bad info.xml, missing part folder or sound) raises an error dialog and also falls back.
+The shipped animation is a single PNG (`bootanim/part0/0000.png`) held for at least 2 s (`count="60"` at 30 fps). The zip is a
+committed file, `bootanim/boot_anim.zip`: nothing is generated at build time and Buildroot just installs it. To change it, edit
+`bootanim/` and re-zip it **stored** (`cd bootanim && rm -f boot_anim.zip && zip -0 -r boot_anim.zip info.xml boot.wav part*`).
+No audio device? The animation still plays; the sound is skipped.
+QEMU x86_64 has an HDA sound card: `HELLOOS_AUDIO=pa ./scripts/run-qemu.sh` to hear it (default is silent).
+
 ## Android 2.3.6 look
 Dialog frame/buttons/icons, the soft-key bar and its Back/Home/Menu icons, the status bar background, the
 notification shade and the app title bar are PNGs from Android 2.3.6 (`scripts/strip9.py` regenerates them).
@@ -34,6 +73,10 @@ Clearing notifications slides and fades the rows out to the right.
 Nothing is drawn by code as a stand-in. If a resource is missing, its slot stays empty and a dialog appears:
 - icon/image missing or not declared (`SafeImage`): "Missing resource"
 - call with no modem: "No modem found"; /proc/version unreadable; app/package missing or crashing; bad .pkg
+The battery icon is three same-size (22x38) SVGs, not one PNG per level: `stat_sys_battery_perimeter.svg` is drawn at 40% opacity
+as the background and again in white, clipped to the charge level (no shaders, so it works with the software renderer);
+`stat_sys_battery_bolt.svg` shows while charging (sysfs status Charging/Full); `stat_sys_battery_under_5.svg` ("!") shows at 5% and
+below when not charging (`BatteryIcon.qml`). Needs Qt's SVG plugin (`qt5svg`, already in the defconfigs).
 No battery under `/sys/class/power_supply` is not an error: the status bar shows a plug-with-cable icon
 (`stat_sys_battery_plugged_no_battery.png`), meaning "no battery, running on external power".
 Any package can raise one: `pkgs.reportError("unique-key", "Title", "Message")`
@@ -56,7 +99,7 @@ Push the repo, then Actions -> "Build HelloOS" -> Run workflow (`.github/workflo
 the .pkg files and compiles the shell; the `image` job builds the full image and uploads it as an artifact.
 
 ## Try on a desktop first
-    sudo apt install qtbase5-dev qtdeclarative5-dev cmake g++
+    sudo apt install qtbase5-dev qtdeclarative5-dev qtmultimedia5-dev qml-module-qtmultimedia libqt5svg5-dev zlib1g-dev cmake g++
     ./scripts/dev.sh
 
 ## Troubleshooting

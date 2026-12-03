@@ -24,7 +24,7 @@ Item {
     y: -725 + openness * 725
     visible: openness > 0.001
 
-    function asset(n) { return pkgs.assetUrl("systemui", "assets/" + n + ".png") }
+    function asset(n) { return pkgs.assetUrl("systemui", "assets/" + (n.indexOf(".") >= 0 ? n : n + ".png")) }
     function close() { settleAnim.to = 0; settleAnim.restart() }
     function settle() { settleAnim.to = openness > 0.3 ? 1 : 0; settleAnim.restart() }
     NumberAnimation { id: settleAnim; target: root; property: "openness"; duration: 180; easing.type: Easing.OutQuad }

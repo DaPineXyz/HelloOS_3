@@ -2,6 +2,7 @@ import QtQuick 2.12
 import HelloOS.UI 1.0
 
 Rectangle {
+    property bool lightScreen: false     // SystemUI themes its icons black/white from this
     id: root
     property string title: "Phone"
     property string number: ""

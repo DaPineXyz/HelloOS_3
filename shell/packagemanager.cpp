@@ -113,8 +113,9 @@ bool PackageManager::loadOne(const QString &file, const QString &pkgDir)
     if (!idRx.match(p.id).hasMatch()) bad = "\"id\" is missing or invalid";
     else if (p.name.isEmpty()) bad = "\"name\" is missing";
     else if (p.version.isEmpty()) bad = "\"version\" is missing";
-    else if (p.type != "systemui" && p.type != "launcher" && p.type != "app" && p.type != "library")
-        bad = "\"type\" must be systemui, launcher, app or library";
+    else if (p.type != "systemui" && p.type != "launcher" && p.type != "app" && p.type != "library"
+             && p.type != "incallui")
+        bad = "\"type\" must be systemui, launcher, app, library or incallui";
     else if (p.type == "library" && module.isEmpty()) bad = "a library needs a \"module\"";
     else if (p.type != "library" && p.entry.isEmpty()) bad = "\"entry\" is missing";
     else if (m_pkgs.contains(p.id)) bad = "id \"" + p.id + "\" is already installed";
@@ -216,4 +217,10 @@ QVariantList PackageManager::takePendingErrors()
     const QVariantList out = m_pending;
     m_pending.clear();
     return out;
+}
+
+bool PackageManager::fileExists(const QString &url) const
+{
+    const QUrl u(url);
+    return QFileInfo(u.isLocalFile() ? u.toLocalFile() : url).isFile();
 }

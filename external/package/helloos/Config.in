@@ -4,6 +4,9 @@ config BR2_PACKAGE_HELLOOS
 	select BR2_PACKAGE_QT5BASE_GUI
 	select BR2_PACKAGE_QT5DECLARATIVE
 	select BR2_PACKAGE_QT5DECLARATIVE_QUICK
+	select BR2_PACKAGE_QT5MULTIMEDIA
+	select BR2_PACKAGE_QT5SVG
+	select BR2_PACKAGE_ZLIB
 	help
 	  HelloOS shell (helloos-shell) plus the system packages
 	  (systemui, launcher, framework) and apps, installed as

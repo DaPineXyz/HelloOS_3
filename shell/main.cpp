@@ -8,6 +8,8 @@
 #include <cstdio>
 #include "packagemanager.h"
 #include "hardware.h"
+#include "bootanimation.h"
+#include "tintprovider.h"
 
 // HelloOS shell host. It owns no UI: it unpacks the .pkg files and loads
 // systemui.pkg, which in turn loads launcher.pkg and the apps.
@@ -37,10 +39,13 @@ int main(int argc, char **argv)
     }
 
     Hardware hw;
+    BootAnimation bootanim(&pkgs, pkgDir, runtime);
     QQmlApplicationEngine engine;
+    engine.addImageProvider("tint", new TintProvider);               // themed (recoloured) icons
     engine.addImportPath(pkgs.importPath());                       // HelloOS.UI lives here
     engine.rootContext()->setContextProperty("pkgs", &pkgs);
     engine.rootContext()->setContextProperty("hw", &hw);
+    engine.rootContext()->setContextProperty("bootanim", &bootanim);
     engine.rootContext()->setContextProperty("devMode", qEnvironmentVariableIsSet("HELLOOS_DEV"));
     engine.load(QUrl::fromLocalFile(pkgs.entryPath("systemui")));
     if (engine.rootObjects().isEmpty()) {

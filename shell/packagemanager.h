@@ -26,6 +26,7 @@ public:
 
     Q_INVOKABLE QVariantMap info(const QString &id) const;           // {} if not installed
     Q_INVOKABLE QString entryUrl(const QString &id) const;           // "" if missing
+    Q_INVOKABLE bool fileExists(const QString &url) const;  // file:// URL or path
     Q_INVOKABLE QString assetUrl(const QString &id, const QString &rel) const; // "" if rel is empty
     // key dedupes (same key = shown once); pass "" to always show the dialog
     Q_INVOKABLE void reportError(const QString &key, const QString &title, const QString &message);

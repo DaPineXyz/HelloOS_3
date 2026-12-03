@@ -1,5 +1,6 @@
 #!/bin/bash
 # ./scripts/run-qemu.sh [x86_64|arm32]
+# Sound (x86_64): HELLOOS_AUDIO=pa ./scripts/run-qemu.sh   (pa | alsa | sdl ...; default "none" = silent)
 TARGET="${1:-x86_64}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMG="$ROOT/out-$TARGET/images"
@@ -12,6 +13,7 @@ case "$TARGET" in
       -drive file="$IMG/rootfs.ext4",if=virtio,format=raw \
       -vga std \
       -usb -device usb-tablet \
+      -audiodev "${HELLOOS_AUDIO:-none},id=snd0" -device intel-hda -device hda-duplex,audiodev=snd0 \
       -serial stdio ;;
   arm32)
     exec qemu-system-arm \

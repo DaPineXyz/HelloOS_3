@@ -2,6 +2,7 @@ import QtQuick 2.12
 import HelloOS.UI 1.0
 
 Rectangle {
+    property bool lightScreen: true     // SystemUI themes its icons black/white from this
     property string title: "Music"
     color: "#f2f2f2"
     TitleBar { text: parent.title }

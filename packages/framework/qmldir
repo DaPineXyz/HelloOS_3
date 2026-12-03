@@ -4,3 +4,6 @@ SafeImage 1.0 SafeImage.qml
 TitleBar 1.0 TitleBar.qml
 SafePatch 1.0 SafePatch.qml
 ListDivider 1.0 ListDivider.qml
+ThemedImage 1.0 ThemedImage.qml
+AppIconImage 1.0 AppIconImage.qml
+UiSound 1.0 UiSound.qml

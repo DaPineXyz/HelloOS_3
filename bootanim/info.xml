@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HelloOS boot animation (a single PNG for now).
+     <bootanimation width height fps background>   size in px, frames per second, #RRGGBB
+       <part dir count pause>   dir = folder of PNG frames (played in name order)
+                                count = times to play, 0 = loop until the system is ready
+                                pause = frames to wait after the part ends
+         <s file="boot.wav"/>   SOUND: plays that file ONE time when this part starts
+-->
+<bootanimation width="480" height="800" fps="30" background="#000000">
+  <!-- one frame x 60 plays = shown for at least 2 s (60 frames at 30 fps), then until the system is ready -->
+  <part dir="part0" count="60" pause="0">
+    <s file="boot.wav"/>
+  </part>
+</bootanimation>

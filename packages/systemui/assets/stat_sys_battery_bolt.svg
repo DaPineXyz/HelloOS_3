@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="38" viewBox="0 0 22 38">
+  <!-- Charging bolt, same 22x38 canvas as the perimeter; dark so it cuts through the white fill. -->
+  <path d="M13 10 L7 21 H10.5 L9 30 L16 18 H12 Z" fill="#000000" fill-opacity="0.85" stroke="#000000" stroke-opacity="0.85" stroke-width="0.6" stroke-linejoin="round"/>
+</svg>

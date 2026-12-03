@@ -23,6 +23,12 @@ A `.pkg` is a plain tar archive. `manifest.json` must be at its root:
 Apps show up in the launcher automatically. Add an app = add a folder in `packages/`.
 Packs are unpacked to `/tmp/helloos` at boot (`HELLOOS_RUNTIME`).
 
+## Bootable ISO (x86_64)
+The x86_64 build also produces `helloos-x86_64.iso` (isolinux, BIOS; hybrid, so it also boots from a USB stick when written with `dd` or Rufus in DD mode).
+The whole system runs from RAM (initrd), so give the VM at least 1-2 GB. Try it: `./scripts/run-qemu.sh x86_64 iso` (or attach the ISO to VirtualBox/VMware/virt-manager as a BIOS machine).
+The kernel only has VM-style graphics (Bochs/VESA framebuffer, `vga=0x317`): it is meant for QEMU and VMs, not guaranteed on real hardware.
+In GitHub Actions, a manual run gives the ISO inside an artifact (GitHub zips artifacts); pushing a `v*` tag attaches the plain `.iso` to a Release.
+
 ## System UI notes
 - **Default app icon:** an app without an icon (or an unreadable one) shows `framework/assets/def_icon.png` via `AppIconImage`; no dialog.
 - **Theming:** status bar, nav bar and battery are recoloured with `ThemedImage` (shell image provider `image://tint/`, no shaders). An app opts into

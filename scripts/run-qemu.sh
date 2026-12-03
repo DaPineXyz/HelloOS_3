@@ -1,11 +1,21 @@
 #!/bin/bash
-# ./scripts/run-qemu.sh [x86_64|arm32]
+# ./scripts/run-qemu.sh [x86_64|arm32] [iso]     "iso" boots out-x86_64/images/rootfs.iso9660 instead of kernel + disk
 # Sound (x86_64): HELLOOS_AUDIO=pa ./scripts/run-qemu.sh   (pa | alsa | sdl ...; default "none" = silent)
 TARGET="${1:-x86_64}"
+MODE="$2"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMG="$ROOT/out-$TARGET/images"
 case "$TARGET" in
   x86_64)
+    if [ "$MODE" = "iso" ]; then
+      exec qemu-system-x86_64 \
+        -m 2048 -smp 2 -M pc -boot d \
+        -cdrom "$IMG/rootfs.iso9660" \
+        -vga std \
+        -usb -device usb-tablet \
+        -audiodev "${HELLOOS_AUDIO:-none},id=snd0" -device intel-hda -device hda-duplex,audiodev=snd0 \
+        -serial stdio
+    fi
     exec qemu-system-x86_64 \
       -m 1024 -smp 2 -M pc \
       -kernel "$IMG/bzImage" \

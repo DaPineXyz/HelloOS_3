@@ -224,3 +224,15 @@ bool PackageManager::fileExists(const QString &url) const
     const QUrl u(url);
     return QFileInfo(u.isLocalFile() ? u.toLocalFile() : url).isFile();
 }
+
+QString PackageManager::snapshotPath(const QString &id)
+{
+    static int counter = 0;
+    QString safe = id;
+    safe.replace(QRegularExpression("[^A-Za-z0-9_.-]"), "_");
+    const QString dir = m_runtime + "/snaps";
+    QDir().mkpath(dir);
+    const QStringList old = QDir(dir).entryList(QStringList() << safe + "-*.png", QDir::Files);
+    for (const QString &f : old) QFile::remove(dir + "/" + f);
+    return dir + "/" + safe + "-" + QString::number(++counter) + ".png";
+}

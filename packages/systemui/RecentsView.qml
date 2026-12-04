@@ -30,8 +30,8 @@ Item {
                 Rectangle {
                     y: 62; width: parent.width; height: 260; color: "#222222"; border.color: "#555555"; clip: true
                     Image {
-                        anchors.fill: parent; visible: modelData.snap !== ""
-                        source: modelData.snap; fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop
+                        anchors.fill: parent; visible: modelData && modelData.snap !== ""
+                        source: modelData && modelData.snap ? modelData.snap : ""; fillMode: Image.PreserveAspectCrop; verticalAlignment: Image.AlignTop
                     }
                 }
                 MouseArea {

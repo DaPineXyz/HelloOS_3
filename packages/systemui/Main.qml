@@ -103,13 +103,16 @@ Window {
         if (url === "") { raise("", "App can't start", p.name + " has no entry file (" + p.entry + ")."); return }
         if (appId === currentApp && appShown) { recentsOpen = false; return }
         recentsOpen = false
-        if (currentApp !== "") snapshot()
         touchRecent(appId)
         finishAnims()
         if (launcherLoader.item) launcherLoader.item.closeDrawer()
-        if (currentApp !== "") {            // already inside an app: swap without a transition
-            currentApp = appId
-            appLoader.setSource(url, { title: p.name })
+        if (currentApp !== "") {            // already inside an app: swap without a transition,
+            var leaving = currentApp        // but only after the old app's snapshot is taken
+            snapshot(function() {
+                if (currentApp !== leaving) return          // something else happened meanwhile
+                currentApp = appId
+                appLoader.setSource(url, { title: p.name })
+            })
             return
         }
         currentApp = appId; pendingUrl = url; pendingTitle = p.name
@@ -140,14 +143,20 @@ Window {
     }
 
     // ---------- recents / lock / calls ----------
-    function snapshot() {                 // picture of the running app for the recents card
+    function snapshot(done) {             // picture of the running app for the recents card; done() runs once it is taken
         var id = currentApp
-        if (id === "" || !appShown || !appLoader.item) return
-        appLoader.grabToImage(function(r) {
-            var s = {}
-            for (var k in snaps) s[k] = snaps[k]
-            s[id] = r; snaps = s
+        if (id === "" || !appShown || !appLoader.item) { if (done) done(); return }
+        var started = appLoader.grabToImage(function(r) {
+            // the grab result object is destroyed after this callback, so keep the picture as a file
+            var path = pkgs.snapshotPath(id)
+            if (r.saveToFile(path)) {
+                var s = {}
+                for (var k in snaps) s[k] = snaps[k]
+                s[id] = "file://" + path; snaps = s
+            }
+            if (done) done()
         })
+        if (!started && done) done()      // can't grab: carry on without a picture
     }
     function touchRecent(id) {
         var l = [id]
@@ -280,9 +289,9 @@ Window {
                 ignoreUnknownSignals: true
                 onLaunch: win.launch(appId)
             }
-            Binding {                     // DevTest: show it the current overrides
-                target: appLoader.item; property: "dev"; value: win.devOverride
-                when: appLoader.item !== null && appLoader.item.devTest === true
+            Binding {                     // DevTest: show it the current overrides (target only while DevTest is the running app)
+                target: appLoader.item !== null && appLoader.item.devTest === true ? appLoader.item : null
+                property: "dev"; value: win.devOverride
             }
             Connections {
                 target: appLoader.item
@@ -318,7 +327,7 @@ Window {
             tasks: win.recents.map(function(id) {
                 var p = pkgs.info(id)
                 return { id: id, name: p.name ? p.name : id, iconUrl: p.iconUrl ? p.iconUrl : "",
-                         snap: win.snaps[id] ? String(win.snaps[id].url) : "" }
+                         snap: win.snaps[id] ? win.snaps[id] : "" }
             })
             onChosen: win.launch(appId)
             onDismissed: win.dismissTask(appId)

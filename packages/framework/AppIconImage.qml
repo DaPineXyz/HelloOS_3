@@ -1,7 +1,7 @@
 import QtQuick 2.12
 
-// An app's icon. If the app has none (or its file can't be read) the framework's own
-// assets/def_icon.png is shown instead: no dialog for a missing app icon.
+// App Icon Loader
+// assets/def_icon.png is shown instead
 Item {
     id: root
     property string source: ""

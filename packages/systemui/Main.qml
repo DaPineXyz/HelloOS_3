@@ -30,7 +30,7 @@ Window {
     readonly property color uiColor: lightScreen ? "black" : "white"
     property var notifications: [
         { title: "Welcome to HelloOS", text: "Built from the Linux kernel, not Android", time: "now", icon: "stat_notify_chat" },
-        { title: "USB debugging connected", text: "Select to disable USB debugging", time: "now", icon: "stat_notify_usb.svg" }
+        { title: "USB debugging connected", text: "Select to disable USB debugging", time: "now", icon: "stat_notify_usb" }
     ]
 
     // ---------- error dialogs ----------
@@ -324,7 +324,7 @@ Window {
             onDismissed: win.dismissTask(appId)
         }
 
-        // ---- navigation bar: Back / Home / Recents (SVGs from systemui.pkg), black at 35% ----
+        // ---- navigation bar: Back / Home / Recents
         Item {
             y: 752; width: 480; height: 48
             visible: !win.locked && win.call === null

@@ -6,8 +6,7 @@ import HelloOS.UI 1.0
 // The C++ side (`bootanim.load()`) unzips boot_anim.zip:
 //   parts play in order; each part plays `count` times (0 = loop until the system is ready),
 //   waits `pause` frames, and may carry an <s file=.../> command = a sound played ONE time
-//   when that part starts (an <s> outside any part plays once at the very start).
-// No boot_anim.zip -> logo_fallback.png from systemui.pkg is drawn instead.
+// if no boot_anim.zip -> logo_fallback.png from systemui.pkg is drawn instead.
 //
 // SystemUI sets `ready` once the launcher has loaded; the animation then ends (finite parts
 // still play to completion first) and fades out. `finished()` fires after the fade.

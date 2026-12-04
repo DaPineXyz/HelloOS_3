@@ -1,9 +1,9 @@
 import QtQuick 2.12
 import HelloOS.UI 1.0
 
-// Status bar: 38 px, black at 35% opacity. Icons are PNGs/SVGs from systemui.pkg, recoloured to the
-// theme (white on dark screens, black on light ones). A missing icon draws nothing and raises an error
-// dialog. Right side: Wi-Fi, signal, battery, clock.
+// Status bar: 38 px, fully black (100% opaque). Icons are PNGs/SVGs from systemui.pkg, drawn as-is (no recolouring):
+// Wi-Fi/signal use the stat_sys_* art, the plugged-in and USB icons are white SVGs. A missing icon draws nothing and
+// raises an error dialog. Right side: Wi-Fi, signal, battery, clock.
 Item {
     id: root
     width: 480; height: 38
@@ -13,8 +13,18 @@ Item {
     property bool charging: false
     property int wifi: -1               // -1 = no Wi-Fi connection (icon hidden), else 0..4
     property int cell: -1               // -1 = no modem / no reading ("null" icon), else 0..4
-    property bool lightScreen: false    // true -> black icons
-    readonly property color fg: lightScreen ? "black" : "white"
+    readonly property color fg: "white"   // clock text colour (the bar is always black)
+    property bool dataConnected: true     // true: coloured "_fully" Wi-Fi/signal art, false: the plain grey art
+    readonly property string conn: dataConnected ? "_fully" : ""
+    // charging animation: loops the charge_anim frames from the current level up to full
+    readonly property int animStart: Math.min(5, Math.floor(Math.max(0, battery) / 20))
+    property int frame: animStart
+    Timer {
+        interval: 500; repeat: true
+        running: root.charging && root.battery >= 0 && root.battery < 100
+        onTriggered: root.frame = root.frame >= 5 ? root.animStart : root.frame + 1
+        onRunningChanged: root.frame = root.animStart
+    }
     property var notifications: []
     signal pulled(real y)
     signal released()
@@ -22,7 +32,7 @@ Item {
     function asset(n) { return pkgs.assetUrl("systemui", "assets/" + (n.indexOf(".") >= 0 ? n : n + ".png")) }
     function svg(n) { return pkgs.assetUrl("systemui", "assets/" + n + ".svg") }
 
-    Rectangle { anchors.fill: parent; color: "#59000000" }       // black, 35%
+    Rectangle { anchors.fill: parent; color: "black" }
 
     // left: one icon per notification
     Row {
@@ -30,10 +40,9 @@ Item {
         spacing: 4
         Repeater {
             model: root.notifications
-            delegate: ThemedImage {
-                tint: root.fg
+            delegate: SafeImage {
                 resource: "Notification icon (" + modelData.icon + ")"
-                file: root.asset(modelData.icon)
+                source: root.asset(modelData.icon)
             }
         }
     }
@@ -43,38 +52,37 @@ Item {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 4
 
-        ThemedImage {
+        SafeImage {                     // Wi-Fi: stat_sys_wifi_signal_0..4[_fully].png (level 0 has no _fully art)
             anchors.verticalCenter: parent.verticalCenter
             visible: root.wifi >= 0
-            tint: root.fg
             mandatory: root.wifi >= 0
             resource: "Wi-Fi icon"
-            file: root.wifi >= 0 ? root.asset("status_bar_wifi_" + Math.min(4, root.wifi)) : ""
+            source: root.wifi < 0 ? ""
+                    : root.asset("stat_sys_wifi_signal_" + Math.min(4, root.wifi) + (root.wifi > 0 ? root.conn : "") + ".png")
         }
-        ThemedImage {
+        SafeImage {                     // signal: stat_sys_signal_0..4[_fully].svg, stat_sys_signal_null.png when there is no modem
             anchors.verticalCenter: parent.verticalCenter
-            tint: root.fg
             resource: "Cell signal icon"
-            file: root.asset(root.cell >= 0 ? "status_bar_signal_" + Math.min(4, root.cell) : "status_bar_signal_null")
+            source: root.cell >= 0 ? root.svg("stat_sys_signal_" + Math.min(4, root.cell) + root.conn)
+                                   : root.asset("stat_sys_signal_null.png")
         }
-        BatteryIcon {
+        SafeImage {                     // battery: stat_sys_battery_0..100.svg (steps of 5), charge_anim0..5.svg loop while charging
             anchors.verticalCenter: parent.verticalCenter
             visible: root.battery >= 0
-            fg: root.fg
-            level: Math.max(0, root.battery)
-            charging: root.charging
-            perimeterSource: root.battery >= 0 ? root.svg("stat_sys_battery_perimeter") : ""
-            boltSource: root.svg("stat_sys_battery_bolt")
-            under5Source: root.svg("stat_sys_battery_under_5")
+            mandatory: root.battery >= 0
+            resource: "Battery icon"
+            source: root.battery < 0 ? ""
+                    : root.svg(root.charging && root.battery < 100
+                               ? "stat_sys_battery_charge_anim" + root.frame
+                               : "stat_sys_battery_" + Math.round(root.battery / 5) * 5)
         }
-        ThemedImage {                   // no battery: plugged in
+        SafeImage {                     // no battery: plugged in (white SVG)
             anchors.verticalCenter: parent.verticalCenter
             visible: root.battery < 0
             width: 15; height: 20; sourceSize: Qt.size(60, 80)
-            tint: root.fg
             mandatory: root.battery < 0
             resource: "Plugged-in (no battery) icon"
-            file: root.battery < 0 ? root.svg("status_bar_no_battery_pluged") : ""
+            source: root.battery < 0 ? root.svg("status_bar_no_battery_pluged") : ""
         }
         Text { id: clock; color: root.fg; font.pixelSize: 20; anchors.verticalCenter: parent.verticalCenter
             Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true

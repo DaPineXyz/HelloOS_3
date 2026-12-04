@@ -7,8 +7,7 @@
 #include <QUrl>
 
 // image://tint/<rrggbb or aarrggbb>/<percent-encoded file path>
-// Loads a PNG/SVG and repaints every pixel in one colour, keeping the alpha. This is how the status bar,
-// nav bar and battery are themed (white on dark screens, black on light ones) without shaders, so it
+// Loads a PNG/SVG and repaints every pixel in one colour, keeping the alpha. This is how the nav bar icons are themed (white on dark screens, black on light ones) without shaders, so it
 // also works with the software renderer. Used through HelloOS.UI's ThemedImage.
 class TintProvider : public QQuickImageProvider
 {

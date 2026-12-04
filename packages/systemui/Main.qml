@@ -178,6 +178,37 @@ Window {
         recentsOpen = false; shade.close()
         call = { number: number, incoming: incoming }
     }
+
+    // ---------- DevTest ----------
+    // The DevTest app can pin what the status bar shows. Keys: battery (0..100, -1 = no battery), charging (bool),
+    // wifi (-1..4), cell (-1..4), data (bool: coloured "connected" Wi-Fi/signal art). A missing key = the real value.
+    // The overrides live here (not in the app) so they survive closing DevTest; they reset on reboot.
+    property var devOverride: ({})
+    property int devNotes: 0
+    function dv(key, real) { return devOverride[key] !== undefined ? devOverride[key] : real }
+    readonly property int shownBattery: dv("battery", battery)
+    readonly property bool shownCharging: dv("charging", charging)
+    readonly property int shownWifi: dv("wifi", wifi)
+    readonly property int shownCell: dv("cell", cell)
+    readonly property bool shownData: dv("data", true)
+    function devCommand(cmd, arg) {
+        var o = {}
+        for (var k in devOverride) o[k] = devOverride[k]
+        if (cmd === "set") {
+            if (arg.key === "charging" && arg.value && !dv("charging", charging)) uiSound.play("charge")   // like plugging in
+            o[arg.key] = arg.value; devOverride = o
+        } else if (cmd === "unset") { delete o[arg]; devOverride = o }
+        else if (cmd === "reset") devOverride = ({})
+        else if (cmd === "notify") {
+            devNotes++
+            notifications = notifications.concat([{ title: "DevTest notification " + devNotes, text: "Sent from the DevTest app",
+                                                    time: "now", icon: "stat_notify_chat" }])
+        }
+        else if (cmd === "clearNotifications") notifications = []
+        else if (cmd === "lock") lock(false)
+        else if (cmd === "call") showCall("555-0123", true)
+        else if (cmd === "error") raise("", "DevTest error dialog", "This test dialog was raised from the DevTest app.")
+    }
     Connections {
         target: hw
         ignoreUnknownSignals: true
@@ -228,8 +259,7 @@ Window {
 
         UiSound { id: uiSound }            // framework/audio/ui/{lock,unlock,charge}.wav
 
-        // black behind the bars; white when the app's screen is white (the bars are 35% black on top)
-        Rectangle { y: 0;   width: 480; height: 38; color: win.lightScreen ? "white" : "black" }
+        // behind the nav bar: white when the app's screen is white (the nav bar is 35% black on top)
         Rectangle { y: 752; width: 480; height: 48; color: win.lightScreen ? "white" : "black" }
 
         // ---- content area (between status bar and soft keys) ----
@@ -249,6 +279,15 @@ Window {
                 target: launcherLoader.item
                 ignoreUnknownSignals: true
                 onLaunch: win.launch(appId)
+            }
+            Binding {                     // DevTest: show it the current overrides
+                target: appLoader.item; property: "dev"; value: win.devOverride
+                when: appLoader.item !== null && appLoader.item.devTest === true
+            }
+            Connections {
+                target: appLoader.item
+                ignoreUnknownSignals: true
+                onDevCommand: win.devCommand(cmd, arg)
             }
             Loader {                      // the running app's package
                 id: appLoader
@@ -329,11 +368,11 @@ Window {
 
         StatusBar {
             id: statusBar
-            battery: win.battery
-            charging: win.charging
-            wifi: win.wifi
-            cell: win.cell
-            lightScreen: win.lightScreen && shade.openness < 0.5
+            battery: win.shownBattery
+            charging: win.shownCharging
+            wifi: win.shownWifi
+            cell: win.shownCell
+            dataConnected: win.shownData
             notifications: win.notifications
             onPulled: if (!win.locked && win.call === null) shade.openness = Math.max(0, Math.min(1, y / 700))
             onReleased: shade.settle()

@@ -1,0 +1,1 @@
+{ "id": "devtest", "name": "DevTest", "version": "0.1", "type": "app", "order": 99, "entry": "DevTest.qml", "icon": "icon.png" }

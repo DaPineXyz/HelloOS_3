@@ -19,7 +19,8 @@ TAG=android-2.3.7_r1
 FBTAG=android-2.3.6_r1     # UI art (dialogs, soft keys, shade) comes from 2.3.6
 clone platform_frameworks_base $FBTAG core/res/res/drawable-hdpi data/fonts packages/SystemUI/res
 FB="$TMP/platform_frameworks_base"
-cp "$FB"/packages/SystemUI/res/drawable-hdpi/stat_sys_{signal,wifi_signal}*.png "$A/" 2>/dev/null || true
+# signal bars are our own stat_sys_signal_*.svg now; only the Wi-Fi PNGs and the signal null/flightmode PNGs still come from AOSP
+cp "$FB"/packages/SystemUI/res/drawable-hdpi/stat_sys_wifi_signal*.png "$FB"/packages/SystemUI/res/drawable-hdpi/stat_sys_signal_{null,flightmode}.png "$A/" 2>/dev/null || true
 # battery: no level PNGs - the status bar uses stat_sys_battery_{perimeter,bolt,under_5}.svg (dual-tone, see BatteryIcon.qml)
 cp "$FB"/core/res/res/drawable-hdpi/stat_notify_*.png "$A/"
 cp "$FB"/data/fonts/DroidSans*.ttf "$A/fonts/"

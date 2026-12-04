@@ -31,11 +31,15 @@ In GitHub Actions, a manual run gives the ISO inside an artifact (GitHub zips ar
 
 ## System UI notes
 - **Default app icon:** an app without an icon (or an unreadable one) shows `framework/assets/def_icon.png` via `AppIconImage`; no dialog.
-- **Theming:** status bar, nav bar and battery are recoloured with `ThemedImage` (shell image provider `image://tint/`, no shaders). An app opts into
+- **Theming:** the nav bar icons are recoloured with `ThemedImage` (shell image provider `image://tint/`, no shaders). An app opts into
   black icons with `property bool lightScreen: true` on its root item (white screen); the default is white icons.
-- **Bars:** status bar and nav bar are black at 35% opacity over a backdrop that is white for light apps, black otherwise.
+- **Bars:** the status bar is fully black (100% opaque) and its icons are drawn as-is, not recoloured; the nav bar is black at 35% opacity over a backdrop that is white for light apps, black otherwise, and its icons are themed.
 - **Wi-Fi / signal:** `hw.wifiLevel()` (sysfs + /proc/net/wireless, hidden when not connected) and `hw.signalLevel()` (ModemManager `mmcli`,
   "null" icon when there is no modem or reading). The modem path is untested on real hardware.
+- **DevTest** (`packages/devtest`): developer app that pins what the status bar shows: battery level, unplugged / charging / no battery, Wi-Fi level,
+  signal level, "connected" vs plain icon art. It also fires test events (notification, lock screen, incoming call, error dialog). The overrides live in
+  `Main.qml` (`devOverride`), so they survive closing the app and reset on reboot; "Auto" / "Reset all overrides" go back to the real hardware values.
+  SystemUI hooks the app up through its `devTest` property, `dev` property and `devCommand()` signal.
 - **Recents:** nav bar's third key. Cards show the app icon + name over a snapshot; tap to open, swipe to dismiss. Apps can handle Back
   themselves with `function handleBack()` (return true when consumed), e.g. Settings → About phone.
 - **Lock screen** is part of SystemUI (`systemui/LockScreen.qml`, PNGs in `systemui/assets/`; text button). It shows after boot and on the power key (`L` in dev).
@@ -79,10 +83,8 @@ Clearing notifications slides and fades the rows out to the right.
 Nothing is drawn by code as a stand-in. If a resource is missing, its slot stays empty and a dialog appears:
 - icon/image missing or not declared (`SafeImage`): "Missing resource"
 - call with no modem: "No modem found"; /proc/version unreadable; app/package missing or crashing; bad .pkg
-The battery icon is three same-size (22x38) SVGs, not one PNG per level: `stat_sys_battery_perimeter.svg` is drawn at 40% opacity
-as the background and again in white, clipped to the charge level (no shaders, so it works with the software renderer);
-`stat_sys_battery_bolt.svg` shows while charging (sysfs status Charging/Full); `stat_sys_battery_under_5.svg` ("!") shows at 5% and
-below when not charging (`BatteryIcon.qml`). Needs Qt's SVG plugin (`qt5svg`, already in the defconfigs).
+The battery icon is the classic set: `stat_sys_battery_0..100.png` (steps of 5) and, while charging below 100%, the `stat_sys_battery_charge_anim0-5.png` frames
+looping every 500 ms from the current level up to full. They are multicolour and not themed (neither is anything else in the status bar). The status bar is fully black.
 No battery under `/sys/class/power_supply` is not an error: the status bar shows a plug-with-cable icon
 (`stat_sys_battery_plugged_no_battery.png`), meaning "no battery, running on external power".
 Any package can raise one: `pkgs.reportError("unique-key", "Title", "Message")`

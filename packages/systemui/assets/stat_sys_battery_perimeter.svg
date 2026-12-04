@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="22" height="38" viewBox="0 0 22 38">
-  <!-- Battery silhouette (terminal + body), solid white. The status bar draws it twice:
-       at 40% opacity as the background, and at 100% clipped to the charge level as the fill. -->
-  <rect x="8" y="2" width="6" height="4" rx="1" fill="#ffffff"/>
-  <rect x="3" y="5" width="16" height="30" rx="3" fill="#ffffff"/>
-</svg>

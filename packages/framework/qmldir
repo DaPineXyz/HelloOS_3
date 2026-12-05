@@ -7,3 +7,6 @@ ListDivider 1.0 ListDivider.qml
 ThemedImage 1.0 ThemedImage.qml
 AppIconImage 1.0 AppIconImage.qml
 UiSound 1.0 UiSound.qml
+singleton Style 1.0 Style.qml
+TextButton 1.0 TextButton.qml
+WebUtil 1.0 WebUtil.js

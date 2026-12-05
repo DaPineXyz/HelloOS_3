@@ -74,16 +74,17 @@ Window {
     property bool appShown: false
     property string pendingUrl: ""
     property string pendingTitle: ""
+    property bool pendingLoaded: true       // false while a launched app is waiting to be loaded by the open animation
 
     function setHome(shown) {
         var it = launcherLoader.item
         if (it) { it.homeScale = shown ? 1 : 0.85; it.homeOpacity = shown ? 1 : 0 }
     }
-    function loadPending() { appLoader.opacity = 0; appLoader.setSource(pendingUrl, { title: pendingTitle }); appShown = true }
+    function loadPending() { appLoader.opacity = 0; appLoader.setSource(pendingUrl, { title: pendingTitle }); pendingLoaded = true; appShown = true }
     function endOpen() {
         appFrame.visible = false
         if (currentApp !== "") {
-            if (String(appLoader.source) === "") appLoader.setSource(pendingUrl, { title: pendingTitle })
+            if (!pendingLoaded) { appLoader.setSource(pendingUrl, { title: pendingTitle }); pendingLoaded = true }
             appShown = true; appLoader.opacity = 1; appLoader.scale = 1; setHome(false)
         }
     }
@@ -93,6 +94,7 @@ Window {
     }
     function finishAnims() {
         if (openAnim.running) { openAnim.stop(); endOpen() }
+        if (swapAnim.running) { swapAnim.stop(); endOpen() }
         if (closeAnim.running) { closeAnim.stop(); endClose() }
     }
 
@@ -106,15 +108,18 @@ Window {
         touchRecent(appId)
         finishAnims()
         if (launcherLoader.item) launcherLoader.item.closeDrawer()
-        if (currentApp !== "") {            // already inside an app: swap without a transition,
-            var leaving = currentApp        // but only after the old app's snapshot is taken
+        if (currentApp !== "") {            // already inside an app: same opening animation (window zooms in over the old app),
+            var leaving = currentApp        // started once the old app's snapshot is taken
             snapshot(function() {
                 if (currentApp !== leaving) return          // something else happened meanwhile
-                currentApp = appId
-                appLoader.setSource(url, { title: p.name })
+                currentApp = appId; pendingUrl = url; pendingTitle = p.name; pendingLoaded = false
+                appLoader.opacity = 0                       // the old app is hidden behind the new window
+                appFrame.title = p.name; appFrame.scale = 0.8; appFrame.opacity = 0; appFrame.visible = true
+                swapAnim.restart()
             })
             return
         }
+        pendingLoaded = false
         currentApp = appId; pendingUrl = url; pendingTitle = p.name
         appFrame.title = p.name; appFrame.scale = 0.8; appFrame.opacity = 0; appFrame.visible = true
         openAnim.restart()
@@ -177,6 +182,11 @@ Window {
         snaps = s
         if (id === currentApp) { finishAnims(); endClose() }
     }
+    function unlock() {
+        if (!locked || unlockAnim.running) return
+        uiSound.play("unlock")
+        unlockAnim.start()
+    }
     function lock(silent) {            // silent: no lock sound (the lock at the end of boot)
         if (!booted || locked) return
         recentsOpen = false; shade.close(); locked = true
@@ -231,6 +241,19 @@ Window {
             NumberAnimation { target: launcherLoader.item; property: "homeScale"; from: 1; to: 0.85; duration: 150; easing.type: Easing.InQuad }
             NumberAnimation { target: launcherLoader.item; property: "homeOpacity"; from: 1; to: 0; duration: 150; easing.type: Easing.InQuad }
         }
+        ParallelAnimation {
+            NumberAnimation { target: appFrame; property: "scale"; from: 0.8; to: 1; duration: 250; easing.type: Easing.OutQuad }
+            NumberAnimation { target: appFrame; property: "opacity"; from: 0; to: 1; duration: 250; easing.type: Easing.OutQuad }
+        }
+        ScriptAction { script: win.loadPending() }
+        ParallelAnimation {
+            NumberAnimation { target: appLoader; property: "opacity"; from: 0; to: 1; duration: 120 }
+            NumberAnimation { target: appFrame; property: "opacity"; to: 0; duration: 120 }
+        }
+        ScriptAction { script: appFrame.visible = false }
+    }
+    SequentialAnimation {              // opening an app while another one is open: the same window animation, minus the home shrink
+        id: swapAnim
         ParallelAnimation {
             NumberAnimation { target: appFrame; property: "scale"; from: 0.8; to: 1; duration: 250; easing.type: Easing.OutQuad }
             NumberAnimation { target: appFrame; property: "opacity"; from: 0; to: 1; duration: 250; easing.type: Easing.OutQuad }
@@ -333,36 +356,18 @@ Window {
             onDismissed: win.dismissTask(appId)
         }
 
-        // ---- navigation bar: Back / Home / Recents
-        Item {
-            y: 752; width: 480; height: 48
+        NavBar {
+            id: navBar
+            y: 752
             visible: !win.locked && win.call === null
-            Rectangle { anchors.fill: parent; color: "#59000000" }
-            Row {
-                anchors.fill: parent
-                Repeater {
-                    model: [ { n: "ic_navbar_back", r: "Back key icon" }, { n: "ic_navbar_home", r: "Home key icon" }, { n: "ic_navbar_recents", r: "Recents key icon" } ]
-                    delegate: Item {
-                        width: 160; height: 48
-                        ThemedImage {
-                            anchors.centerIn: parent; width: 32; height: 32; sourceSize: Qt.size(96, 96)
-                            fillMode: Image.PreserveAspectFit; smooth: true
-                            tint: win.uiColor
-                            resource: modelData.r
-                            file: pkgs.assetUrl("systemui", "assets/" + modelData.n + ".svg")
-                            opacity: ma.pressed ? 1.0 : 0.85
-                            scale: ma.pressed ? 0.92 : 1
-                        }
-                        MouseArea {
-                            id: ma; anchors.fill: parent
-                            onClicked: { if (index === 0) win.goBack(); else if (index === 1) win.goHome(); else if (win.recentsOpen) win.recentsOpen = false; else win.openRecents() }
-                        }
-                    }
-                }
-            }
+            tint: win.uiColor
+            onBackClicked: win.goBack()
+            onHomeClicked: win.goHome()
+            onRecentsClicked: { if (win.recentsOpen) win.recentsOpen = false; else win.openRecents() }
         }
 
         NotificationShade {
+            onControlError: win.raise("ctl:" + what, "Control panel", "Couldn't change " + what + ".\nIs rfkill installed?")
             id: shade
             notifications: win.notifications
             onClearAll: win.notifications = []
@@ -389,9 +394,18 @@ Window {
 
         // lock screen (LockScreen.qml, part of SystemUI); the in-call UI is its own package (incallui.pkg)
         LockScreen {
+            id: lockScreen
             z: 90
             visible: win.locked
-            onUnlock: { win.locked = false; uiSound.play("unlock") }
+            onUnlock: win.unlock()
+        }
+        SequentialAnimation {              // unlock: the lock screen slides up and fades, revealing the home screen
+            id: unlockAnim
+            ParallelAnimation {
+                NumberAnimation { target: lockScreen; property: "y"; from: 0; to: -220; duration: 260; easing.type: Easing.InQuad }
+                NumberAnimation { target: lockScreen; property: "opacity"; from: 1; to: 0; duration: 260; easing.type: Easing.InQuad }
+            }
+            ScriptAction { script: { win.locked = false; lockScreen.y = 0; lockScreen.opacity = 1 } }
         }
         Loader {
             id: callLoader

@@ -1,7 +1,8 @@
 import QtQuick 2.12
 import HelloOS.UI 1.0
 
-// Notification shade built from Android 2.3.6 SystemUI PNGs (shade_bg, shade_header_background,
+// Notification shade + control panel in one pull-down: Wi-Fi / Bluetooth / Airplane tiles and a brightness slider on top,
+// the notifications below. Built from Android 2.3.6 SystemUI PNGs (shade_bg, shade_header_background,
 // shade_handlebar, btn_default_small_*, status_bar_item_background_*).
 Item {
     id: root
@@ -10,6 +11,7 @@ Item {
     property real openness: 0
     property var notifications: []
     signal clearAll()
+    signal controlError(string what)
 
     // "Clear": rows fade and slide out to the right (bottom row first, 70 ms apart), then the list is emptied
     property bool clearing: false
@@ -40,6 +42,11 @@ Item {
 
         Column {
             anchors { fill: parent; topMargin: 38 }
+            ControlPanel {                       // control panel, fused with the notifications
+                width: parent.width
+                shown: root.visible
+                onControlError: root.controlError(what)
+            }
             // header
             Item { width: parent.width; height: 48
                 SafePatch { anchors.fill: parent; resource: "Notification panel header"; source: root.asset("shade_header_background"); border { top: 20; bottom: 20 } }

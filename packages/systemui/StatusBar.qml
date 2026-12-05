@@ -39,7 +39,7 @@ Item {
         return asset("stat_sys_signal_" + Math.min(4, cell) + (dataConnected ? "_fully" : "") + ".svg")
     }
 
-    Rectangle { anchors.fill: parent; color: "black" }
+    Rectangle { anchors.fill: parent; color: Style.statusBar }
 
     // left: one icon per notification
     Row {

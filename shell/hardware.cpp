@@ -37,6 +37,70 @@ bool Hardware::batteryCharging() const
     return false;
 }
 
+static QString rfType(const QString &t) { return t == "wifi" ? "wlan" : t; }
+
+int Hardware::radioState(const QString &type) const
+{
+    const QString want = rfType(type);
+    int state = -1;
+    const QStringList kills = QDir("/sys/class/rfkill").entryList(QStringList() << "rfkill*", QDir::Dirs);
+    for (const QString &k : kills) {
+        const QString d = "/sys/class/rfkill/" + k + "/";
+        if (readSmall(d + "type") != want) continue;
+        if (readSmall(d + "soft") == "0" && readSmall(d + "hard") == "0") return 1;
+        state = 0;
+    }
+    return state;
+}
+
+bool Hardware::setRadio(const QString &type, bool on)
+{
+    QProcess p;
+    p.start("rfkill", QStringList() << (on ? "unblock" : "block") << rfType(type));
+    return p.waitForFinished(2000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+}
+
+int Hardware::airplane() const
+{
+    bool any = false;
+    const QStringList kills = QDir("/sys/class/rfkill").entryList(QStringList() << "rfkill*", QDir::Dirs);
+    for (const QString &k : kills) {
+        const QString d = "/sys/class/rfkill/" + k + "/";
+        const QString t = readSmall(d + "type");
+        if (t != "wlan" && t != "bluetooth" && t != "wwan") continue;
+        any = true;
+        if (readSmall(d + "soft") == "0") return 0;
+    }
+    return any ? 1 : -1;
+}
+
+bool Hardware::setAirplane(bool on) { return setRadio("all", !on); }
+
+int Hardware::brightness() const
+{
+    const QStringList bl = QDir("/sys/class/backlight").entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &n : bl) {
+        const QString d = "/sys/class/backlight/" + n + "/";
+        const int max = readSmall(d + "max_brightness").toInt();
+        if (max > 0) return qRound(readSmall(d + "brightness").toInt() * 100.0 / max);
+    }
+    return -1;
+}
+
+bool Hardware::setBrightness(int percent)
+{
+    const QStringList bl = QDir("/sys/class/backlight").entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &n : bl) {
+        const QString d = "/sys/class/backlight/" + n + "/";
+        const int max = readSmall(d + "max_brightness").toInt();
+        if (max <= 0) continue;
+        QFile f(d + "brightness");
+        if (!f.open(QIODevice::WriteOnly)) return false;
+        return f.write(QByteArray::number(qMax(1, qRound(qBound(0, percent, 100) * max / 100.0)))) > 0;
+    }
+    return false;
+}
+
 static int bars(int percent) { return percent <= 0 ? 0 : percent < 25 ? 1 : percent < 50 ? 2 : percent < 75 ? 3 : 4; }
 
 int Hardware::wifiLevel() const

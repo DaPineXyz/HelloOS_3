@@ -1,11 +1,8 @@
-From now on when an app icon isnt found, dont display a dialog, the app shows an icon from (framework/assets/def_icon.png) (integrate that in the framework)
-add actual wifi levels for now
-(same for signal)
-make the status bar icons and nav bar icons themed (they become black if the app should a white screen and vice fersa)
-make the nav bar ad status bar background black and 35% opacity
-add a recents menu and on top of the task is the app icon 
-(some ixons have new name for status bar and stuff and some became svgs)
-dont take to much so my free plan dont run out
-add a lock screen (also incallui) and for button they should use text use pngs inside each app 
-add an about info when you click about phone or what ever (for the hello version it should be named Firmware Verison) (FIRMWARE CODENAME IS PROJECTNECTAR)
-Thank You
+From now on, Whenever an app is opened the app opening anim should play (so if an app is opened automaticly it wouldnt just appear) (make sure its the same app opening anim)
+try to program the browser
+add an unlocking animation 
+add an all apps button in setttings that list evry app 
+add a controll pannel thet is fused withthe notification pannel,
+dont take long i have a free plan
+make sure it instantly logs in instead of having the user to go to the logs and enter the login
+Thank You!

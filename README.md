@@ -23,6 +23,12 @@ A `.pkg` is a plain tar archive. `manifest.json` must be at its root:
 Apps show up in the launcher automatically. Add an app = add a folder in `packages/`.
 Packs are unpacked to `/tmp/helloos` at boot (`HELLOOS_RUNTIME`).
 
+## Where shared code and styles go
+Code and styles do not have to live in one file. Anything reusable goes into the framework (`packages/framework/`, imported as `HelloOS.UI`):
+`Style.qml` (singleton: `Style.accent`, `Style.rowHeight`, ...), components such as `TextButton`, `SafeImage`, `ThemedImage`, `AppIconImage`, `UiSound`, and
+JavaScript such as `WebUtil.js` (`WebUtil.resolve(...)`). Register each new file in `framework/qmldir`. Big screens are split the same way: SystemUI has
+`NavBar.qml`, `ControlPanel.qml`, `RecentsView.qml`, `LockScreen.qml`; Settings has `AboutPage.qml` and `AppsPage.qml`.
+
 ## Bootable ISO (x86_64)
 The x86_64 build also produces `helloos-x86_64.iso` (isolinux, BIOS; hybrid, so it also boots from a USB stick when written with `dd` or Rufus in DD mode).
 The whole system runs from RAM (initrd), so give the VM at least 1-2 GB. Try it: `./scripts/run-qemu.sh x86_64 iso` (or attach the ISO to VirtualBox/VMware/virt-manager as a BIOS machine).
@@ -46,6 +52,14 @@ In GitHub Actions, a manual run gives the ISO inside an artifact (GitHub zips ar
 - **In-call UI:** its own package `incallui.pkg` (type `incallui`) with its own PNGs and text buttons. `win.showCall(number, incoming)` opens the call UI; `Hardware` has
   `incomingCall(number)` / `callEnded()` signals for a modem backend to emit (not wired yet, so no real calls trigger it).
 - **UI sounds:** `framework/audio/ui/{lock,unlock,charge}.wav`, played through `UiSound` (`sounds.play("unlock")`). Lock = power key / `L` (not the lock at the end of boot), unlock, and plugging in the charger. They are synthetic placeholders: replace the WAVs with your own.
+- **Open animation:** every app launch plays the same window animation, also when another app is already open (recents, auto-launch).
+- **Unlock animation:** the lock screen slides up and fades, revealing the home screen.
+- **Control panel + notifications:** one pull-down. Wi-Fi / Bluetooth / Airplane tiles use `rfkill` (util-linux, in the defconfigs) and the brightness slider
+  uses `/sys/class/backlight`; tiles show "Unavailable" and the slider is hidden when the device has no such hardware.
+- **Browser:** fetches pages with XMLHttpRequest and shows them as rich text (no JavaScript, no images yet: alt text is shown). Address bar, Back/Next/Reload, links,
+  search by typing words (DuckDuckGo HTML). HTTPS needs OpenSSL + CA certificates (in the defconfigs). Needs a keyboard (there is no on-screen keyboard yet).
+- **Settings → All apps:** lists every installed app package.
+- **Console auto-login:** `BR2_TARGET_GENERIC_GETTY_OPTIONS="-n -l /bin/sh"` makes the serial console open a root shell without asking for a login.
 - **About phone:** "Firmware Version" (from systemui's manifest) and firmware codename PROJECTNECTAR.
 
 ## Boot animation (boot_anim.zip)
